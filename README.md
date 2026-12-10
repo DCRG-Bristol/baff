@@ -18,7 +18,7 @@ Currently BAFF geometries can only be generated in Matlab, however all BAFF airc
 
 ### Prerequisites
 
-Requires MATLAB R2022a (9.12) or later. The toolbox was developed on R2022a, but the test suite is only run (in CI) on R2026b, so older releases are not tested.
+Requires MATLAB R2022a (9.12) or later. The toolbox was developed on R2022a, but the test suite is only run (in CI) on the latest MATLAB release, so older releases are not tested. Each GitHub release says which MATLAB version it was tested with.
 
 Requires the `dcrg` package from [matlab-utilities](https://github.com/DCRG-Bristol/matlab-utilities) (listed in `requirements.txt`). The library uses `dcrg.geom.Rodrigues`; the examples and tests also use `dcrg.rotxd` / `rotyd` / `rotzd` and `dcrg.tern`.
 

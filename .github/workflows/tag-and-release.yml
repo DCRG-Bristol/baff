@@ -19,7 +19,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # run the tests on the commit being released; the release notes say what they ran on
+  test:
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
   tag-and-release:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -66,10 +72,18 @@ jobs:
           git tag -a "$TAG" -m "Release $TAG"
           git push origin "$TAG"
 
+      - name: Write release notes header
+        if: steps.check_tag.outputs.exists == 'false'
+        env:
+          TESTED_ON: ${{ needs.test.outputs.tested_on }}
+        run: |
+          printf '**Tested with** %s.\n' "$TESTED_ON" > release-header.md
+
       - name: Create GitHub Release
         if: steps.check_tag.outputs.exists == 'false'
         uses: softprops/action-gh-release@v2
         with:
+          body_path: release-header.md
           tag_name: ${{ steps.get_version.outputs.tag }}
           name: ${{ steps.get_version.outputs.tag }}
           generate_release_notes: true
