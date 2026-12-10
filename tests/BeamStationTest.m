@@ -12,7 +12,7 @@ assert(all(st1.StationDir == st2.StationDir));
 assert(st1.A == st2.A);
 assert(all(st1.I(:) == st2.I(:)));
 assert(st1.J == st2.J);
-assert(all(st1.tau(:) == st2.tau(:)));
+assert(all(st1.Tau(:) == st2.Tau(:)));
 assert(st1.Mat == st2.Mat);
 % use inbuilt check
 assert(st1==st2);
@@ -28,7 +28,7 @@ assert(all(sts.StationDir == [st1.StationDir,st2.StationDir],"all"));
 assert(all(sts.A == [st1.A,st2.A]));
 assert(all(sts.J == [st1.J,st2.J]));
 assert(all(sts.I == cat(3,st1.I,st2.I),"all"));
-assert(all(sts.tau == cat(3,st1.tau,st2.tau),"all"));
+assert(all(sts.Tau == cat(3,st1.Tau,st2.Tau),"all"));
 assert(all(sts.Mat == [st1.Mat,st2.Mat]));
 
 

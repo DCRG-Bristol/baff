@@ -8,7 +8,7 @@ classdef H5Test < matlab.unittest.TestCase
         function buildModels(testCase)
             %build some elements with non-default values
             mat1 = baff.Material(1,2,3);
-            st = baff.station.Beam([0,0.5,1],"A",2,"EtaDir",rand(3,1),"I",rand(3),"tau",rand(3),"Mat",mat1);
+            st = baff.station.Beam([0,0.5,1],"A",2,"EtaDir",rand(3,1),"I",rand(3),"Tau",rand(3),"Mat",mat1);
             beam1 = baff.Beam("eta",0,"Stations",st);
             bst = baff.station.Body(0:0.1:1,"A",2,"EtaDir",[0;0.4;0],"I",rand(3),"radius",rand(1));
             body1 = baff.BluffBody("eta",0,"Stations",bst,"Offset",rand(3,1));
