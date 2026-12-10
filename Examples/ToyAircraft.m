@@ -5,7 +5,7 @@ hinge_eta = 0.8;
 beam_loc = 0.25;
 Chord = 0.12;
 flare = 20;
-fold = deg2rad(10);
+fold = 10; % wingtip fold angle [deg]
 
 %empenage setting
 hSpan = 0.4;
@@ -22,10 +22,9 @@ fus_tail = baff.BluffBody.Cone(0.14,0.055,0.02);
 [fus_tail.Stations.EtaDir] = deal([0.14;0;0.005-0.02-0.005]./0.14);
 
 fuselage = cockpit + fus_body + fus_tail;
-for i = 1:length(fuselage.Stations)
-    fuselage.Stations(i).EtaDir(1) = -fuselage.Stations(i).EtaDir(1);
-    fuselage.Stations(i).StationDir = [0;0;1];
-end
+% flip the body to point backwards (stations hold arrays of properties, so no loop is needed)
+fuselage.Stations.EtaDir(1,:) = -fuselage.Stations.EtaDir(1,:);
+fuselage.Stations.StationDir = [0;0;1];
 %% create Wing
 Wing = baff.Wing.UniformWing(span*hinge_eta,0.1,0.1,...
     baff.Material.Stiff,Chord,beam_loc,"NAeroStations",11);
