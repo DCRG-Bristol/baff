@@ -8,10 +8,48 @@ and this project adheres to [Explicit Versioning](https://github.com/exadra37-ve
 
 ## [Unreleased]
 ### Added
+ - Documentation of the HDF5 file format (docs/hdf5_schema.rst)
+ - `Material.Key` and `Airfoil.Key`, collision free identifiers used to find the unique materials / airfoils to write to file
+ - `GetNormVolume` / `GetNormVolumes` on beam and body stations (the old `NormVolume(s)` names still work)
+ - `baff.h5` package of helpers shared by the HDF5 read / write code
+ - tests/RegressionTest.m
+ - tests/GeometryTest.m, tests/MassPropertiesTest.m and tests/SectionPropertiesTest.m: hand calculated checks of nested rotations / global positions, mass, centre of mass, mass / force distribution, volumes and section properties
+ - `baff.station.Body.GetWettedArea(len)`
 ### Changed
+ - Minimum MATLAB version is now stated as R2022a (replaced use of `clip`, which needs R2024a)
+ - `baff.station.Aero.GetMGC` now solves for the MGC in closed form instead of using `fminsearch` (exact, and no longer clamps eta to >= 0.01)
+ - Element and station HDF5 reading / writing is now table driven (`Hdf5Props`), replacing the near identical FromBaff / ToBaff / TemplateHdf5 files of each class
+ - HDF5 datasets are named after the property they store (the table of `Hdf5Props` is now `{property, nRows}`)
+ - `station.Beam.tau` renamed to `station.Beam.Tau`, to follow the property naming convention
+ - `baff.station.Aero` property default `ThicknessRatio` is now 1, matching its constructor default
+ - `==` now also compares: station materials, material name / yield / uts, airfoil shape, Fuel / Payload filling level, point loads (NaN equal to NaN), control surface links
+ - `Beam.Stations` / `BluffBody.Stations` no longer have a shared default value. Each new element gets its own default stations
 ### Deprecated
+ - `station.Beam.tau` (and so Body stations). It still works but warns once per session (id `baff:deprecated`)
+ - `Material.Hash` and `Airfoil.Hash` (different objects can share a hash). Use `Key`
 ### Removed
 ### Fixed
+ - `baff.Model.ToBaff` / `GenTempHdf5` failed since `get_version` was moved out of `baff.util`
+ - Default stations of `baff.Beam` were shared between all beams created without stations
+ - Beam station materials were lost when reading Wings / Beams / Bodies from HDF5 (`GetIndex` did not copy `Mat`)
+ - Material `yield` and `uts`, element `isAbsolute` and control surface links were not saved to HDF5
+ - Airfoils with different numbers of points were read back with NaN padding
+ - Parents of elements were linked to the wrong element when reading from HDF5
+ - Distinct materials / airfoils with the same hash were merged when written to HDF5
+ - `Beam.Bar` called a station class that no longer exists
+ - `Wing.PlanformAreas` / `Wing.Spans` / `Wing.GetSweepAngles` loop bugs
+ - `Model.GetCoM` double counted the offset and used the transposed rotation matrix
+ - `Model.AddElement` added elements to the model before checking they could be added
+ - `Wing.GetMGC` for an array of wings used the wrong area fraction when there were more than two wings
+ - `Hinge.Rotation` is in degrees, the ToyAircraft example set it in radians. ToyAircraft also still looped over stations the pre-0.2 way
+
+ - `station.Beam.Rod` / `Annulus` put the polar moment of area on I(3,3) (torsion axis is x, as in `Bar`); it is now I(1,1) and bending is I(2,2) / I(3,3)
+ - `station.Beam.HollowRect` had the bending inertias about y and z swapped relative to `Bar`
+ - `station.Body` wetted area ignored the radius change along each section (it used the axial length, not the slant length) and was not scaled correctly for the body length
+ - Volume of a body with a repeated station (e.g. made with `+`) between eta limits failed with an interp1 error
+ - `+`, `-`, `.*`, `./` on stations changed the operand, so `body1 + body2` modified `body1` and `body2`
+ - Stations not starting at eta = 0 could not be queried with `GetPos`
+ - `Wing.DistributeForce` ignored the `EtaLimits` option
 
 ## [0.2.0.x]
 ### Added
