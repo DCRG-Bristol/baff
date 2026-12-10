@@ -13,6 +13,7 @@ and this project adheres to [Explicit Versioning](https://github.com/exadra37-ve
  - `GetNormVolume` / `GetNormVolumes` on beam and body stations (the old `NormVolume(s)` names still work)
  - `baff.h5` package of helpers shared by the HDF5 read / write code
  - tests/RegressionTest.m
+ - `requirements.txt` listing the `matlab-utilities` (`dcrg`) dependency, for installing with pim; the package name is now the second line of `version.txt`
  - tests/GeometryTest.m, tests/MassPropertiesTest.m and tests/SectionPropertiesTest.m: hand calculated checks of nested rotations / global positions, mass, centre of mass, mass / force distribution, volumes and section properties
  - `baff.station.Body.GetWettedArea(len)`
 ### Changed
