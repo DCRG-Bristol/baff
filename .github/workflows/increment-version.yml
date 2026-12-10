@@ -3,11 +3,9 @@ name: Increment Version
 # Run from the Actions tab on the branch you want to release.
 # Bumps line 1 of version.txt, commits it to that branch and opens a PR to master.
 #
-# Checks (tests, version check) only run on the bump commit / PR if this workflow pushes with a
-# token other than GITHUB_TOKEN (GitHub does not start workflows from GITHUB_TOKEN events).
-# Add a personal access token (or GitHub App token) with 'contents' and 'pull requests' write access
-# as the repository secret RELEASE_TOKEN. Without it this still works, but you need to re-run the
-# checks yourself (e.g. close and reopen the PR).
+# GitHub does not start workflows from pushes / PRs made with GITHUB_TOKEN, so the last step of this
+# workflow starts the CI workflow on the branch by hand (workflow_dispatch is the one trigger that is
+# allowed). Its checks then show up on the bump commit and on the PR.
 
 on:
   workflow_dispatch:
@@ -25,25 +23,20 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 jobs:
   increment-version:
     runs-on: ubuntu-latest
     env:
-      GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      GH_TOKEN: ${{ github.token }}
       BRANCH: ${{ github.ref_name }}
       VERSION_TYPE: ${{ inputs.version_type }}
-      HAS_RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN != '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
-
-      - name: Warn if checks will not run automatically
-        if: env.HAS_RELEASE_TOKEN != 'true'
-        run: echo "::warning::No RELEASE_TOKEN secret set. The bump commit and PR are created with GITHUB_TOKEN, so the CI checks will not start on their own."
 
       - name: Configure Git author
         run: |
@@ -106,6 +99,10 @@ jobs:
           Version bump from \`$CURRENT\` to \`$NEW\` ($VERSION_TYPE) on branch \`$BRANCH\`.
 
           Once this PR is merged, the tag and release workflow will create the tag \`v$NEW\` and a GitHub release with generated notes."
+
+      - name: Run the CI checks on the bump commit
+        if: github.ref_name != 'master'
+        run: gh workflow run ci.yml --ref "$BRANCH"
 
       - name: Already on master
         if: github.ref_name == 'master'

@@ -32,6 +32,7 @@ jobs:
         with:
           repository: DCRG-Bristol/matlab-utilities
           path: matlab-utilities
+          # only needed if matlab-utilities is private: add a token that can read it as the secret RELEASE_TOKEN
           token: ${{ secrets.RELEASE_TOKEN || github.token }}
 
       - name: Set up MATLAB
@@ -59,8 +60,11 @@ jobs:
 
   version:
     name: Version bumped
-    # a PR into master is released when it changes version.txt, so check it was bumped
-    if: github.event_name == 'pull_request' && github.base_ref == 'master'
+    # a PR into master is released when it changes version.txt, so check it was bumped.
+    # Also runs when started by hand on a branch (as the Increment Version workflow does).
+    if: >-
+      (github.event_name == 'pull_request' && github.base_ref == 'master') ||
+      (github.event_name == 'workflow_dispatch' && github.ref_name != 'master')
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
