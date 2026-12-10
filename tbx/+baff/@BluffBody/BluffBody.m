@@ -4,7 +4,7 @@ classdef BluffBody < baff.Element
     %   It is based on the notion of body stations defined in the Stations property.
     %   These stations describe the variation in properties of a 1D body line through space. Each station describes the properties of the body at a specific normilised point (Eta) along its length.
     properties
-        Stations (1,1) baff.station.Body = [baff.station.Body(0),baff.station.Body(1)];  % Body Station properties
+        Stations (1,:) baff.station.Body  % Body Station properties (a fresh default is created in the constructor, as stations are handle objects)
     end
     methods(Static)
         obj = FromBaff(filepath,loc);
@@ -73,7 +73,7 @@ classdef BluffBody < baff.Element
             %WettedArea returns the wetted surface area of the bluff body element.
             %Returns:
             %   Area: wetted surface area of the bluff body element
-            Area = obj.Stations.NormWettedArea()*obj.EtaLength;            
+            Area = obj.Stations.GetWettedArea(obj.EtaLength);
         end
         function Vol = Volume(obj,etaLims)
             %Volume returns the volume of the bluff body element within specified eta limits.
@@ -86,11 +86,11 @@ classdef BluffBody < baff.Element
                 etaLims = [0,1]
             end                
             if isscalar(obj)
-                Vol = obj.Stations.NormVolume(etaLims)*obj.EtaLength;
+                Vol = obj.Stations.GetNormVolume(etaLims)*obj.EtaLength;
             else
                 Vol = zeros(size(obj));
                 for i = 1:length(obj)
-                    Vol(i) = obj(i).Stations.NormVolume(etaLims)*obj(i).EtaLength;
+                    Vol(i) = obj(i).Stations.GetNormVolume(etaLims)*obj(i).EtaLength;
                 end
             end
         end

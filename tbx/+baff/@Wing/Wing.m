@@ -25,17 +25,17 @@ classdef Wing < baff.Beam
     end
     methods(Sealed=true)   
         function As = PlanformAreas(obj)
-            %PlanformArea returns the planform area of the wing between each aero station
-            As = length(obj);
-            for i = 1;length(obj)
+            %PlanformAreas returns the planform area of each wing in an array of wings
+            As = zeros(1,length(obj));
+            for i = 1:length(obj)
                 As(i) = obj(i).AeroStations.GetNormArea * obj(i).EtaLength;
             end
         end
         function bs = Spans(obj)
-            %Span returns the span of the wing between each aero station
-            bs = length(obj);
-            for i = 1;length(obj)
-                bs(i) = abs(obj(i).AeroStations(end).Eta-obj(i).AeroStations(1).Eta) * obj.EtaLength;
+            %Spans returns the span of each wing in an array of wings
+            bs = zeros(1,length(obj));
+            for i = 1:length(obj)
+                bs(i) = abs(obj(i).AeroStations.Eta(end)-obj(i).AeroStations.Eta(1)) * obj(i).EtaLength;
             end
         end
         function p = GetGlobalWingPos(obj,etas,pChord)
@@ -164,8 +164,8 @@ classdef Wing < baff.Beam
             %Args:
             %   cEta: the normailised chord at which to calculate the sweep angle
 
-            sweepAngles = zeros(1,length(obj)-1);
             aSt = obj.AeroStations;
+            sweepAngles = zeros(1,aSt.N-1);
             for i = 1:aSt.N-1
                 A = aSt.StationDir(:,i);
                 p1 = aSt.GetPos(aSt.Eta(i),cEta) + obj.Stations.GetPos(aSt.Eta(i))*obj.EtaLength;
