@@ -7,7 +7,7 @@ classdef Aero < baff.station.Base
         Twist = 0;
         BeamLoc = 0.25;
         Airfoil = baff.Airfoil.NACA_sym;
-        ThicknessRatio = 0.12;
+        ThicknessRatio = 1;
         LiftCurveSlope = 2*pi;
 
         %inertial properties
@@ -64,9 +64,43 @@ classdef Aero < baff.station.Base
         end
     end
     
+    % HDF5 storage
     methods (Static)
-        obj = FromBaff(filepath,loc);
-        TemplateHdf5(filepath,loc);
+        function props = Hdf5Props()
+            %Hdf5Props numeric properties stored in the HDF5 file: {property, rows}
+            props = {"Eta",1; "EtaDir",3; "StationDir",3; ...
+                "Chord",1; "Twist",1; "BeamLoc",1; ...
+                "ThicknessRatio",1; "LiftCurveSlope",1; ...
+                "LinearDensity",1; "LinearInertia",9; ...
+                "MassLoc",1};
+        end
+        function grp = Hdf5Group()
+            grp = "AeroStations";
+        end
+        function obj = FromBaff(filepath,loc)
+            %FromBaff build aero stations from a Baff HDF5 file
+            obj = baff.station.Base.ReadStations(@baff.station.Aero.Blank,filepath,loc);
+        end
+        function TemplateHdf5(filepath,loc)
+            %TemplateHdf5 create the HDF5 datasets for aero stations
+            baff.h5.create(filepath,sprintf('%s/%s',loc,baff.station.Aero.Hdf5Group()),baff.station.Aero.Hdf5Props());
+            baff.Airfoil.TemplateHdf5(filepath,loc);
+        end
+    end
+    methods
+        function WriteExtras(obj,filepath,loc)
+            %WriteExtras write the (unique) airfoils, and the index of each station's airfoil
+            Airfoils = [obj.Airfoil];
+            [~,ia,ic] = unique(Key(Airfoils));
+            Airfoils(ia).ToBaff(filepath,loc);
+            h5writeatt(filepath,sprintf('%s/',loc),'AirfoilsIdx', ic);
+        end
+        function ReadExtras(obj,filepath,loc)
+            %ReadExtras read the airfoil of each station
+            aIdx = h5readatt(filepath,[loc,'/'],'AirfoilsIdx');
+            Airfoils = baff.Airfoil.FromBaff(filepath,loc);
+            obj.Airfoil = Airfoils(aIdx);
+        end
     end
     methods
         function obj = Aero(eta,chord,beamLoc,opts)
@@ -316,23 +350,56 @@ classdef Aero < baff.station.Base
             c_bar = GetNormArea(obj)./(obj.Eta(end) - obj.Eta(1));
         end
         function [mgc,eta_mgc] = GetMGC(obj,target)
-            %GETMGCS - get wing mean geometric chord
-            % MGC is the chord at half wing section area.
+            %GETMGC - get wing mean geometric chord
+            % MGC is the chord at the station that splits the wing's planform area
+            % in the ratio target : (1-target) (default 0.5, i.e. half the area).
+            %
+            % The chord is piecewise linear in eta, so the area up to a point in a segment is
+            % quadratic in the distance d into it:  c0*d + s*d^2/2 = R   (c0 the chord at the
+            % start of the segment, s the chord slope, R the area still needed). This is solved
+            % directly rather than by iteration.
+            %
+            %Args:
+            %   target (double): fraction of the area on the root side of the MGC, default 0.5
+            %
+            %Returns:
+            %   mgc: chord at the MGC
+            %   eta_mgc: eta of the MGC
             arguments
                 obj
-                target = 0.5
+                target (1,1) double = 0.5
             end
-            area = obj.GetNormArea();
+            target = min(max(target,0),1); % guard against rounding
             etas = obj.Eta;
             chords = obj.Chord;
-            function a = half_area(x)
-                chord_i = interp1(etas,chords,x);
-                ei = [etas(etas<x),x];
-                ci = [chords(etas<x),chord_i];
-                a = trapz(ei,ci); 
+            if obj.N < 2
+                mgc = chords(1);
+                eta_mgc = etas(1);
+                return
             end
-            eta_mgc = fminsearch(@(x)(half_area(max(x,0.01))/area-target)^2,target);
-            mgc = obj.interpolate(eta_mgc).Chord;
+            dEta = etas(2:end)-etas(1:end-1);
+            cumArea = cumsum((chords(1:end-1)+chords(2:end))/2.*dEta);
+            goal = target*cumArea(end);
+            % first segment (of non-zero length) that contains the goal area
+            i = find(cumArea >= goal & dEta > 0,1);
+            if isempty(i)
+                i = find(dEta > 0,1,'last');
+            end
+            if i == 1
+                R = goal;
+            else
+                R = goal - cumArea(i-1);
+            end
+            c0 = chords(i);
+            slope = (chords(i+1)-c0)/dEta(i);
+            denom = c0 + sqrt(c0^2 + 2*slope*R);
+            if R <= 0 || denom == 0
+                d = 0;
+            else
+                d = 2*R/denom; % numerically stable form of the quadratic's root (also valid for slope = 0)
+            end
+            eta_mgc = etas(i) + d;
+            mgc = c0 + slope*d;
         end
         
         function [mgcs,thicknessRatios] = GetMGCs(obj)

@@ -6,10 +6,21 @@ classdef Beam < baff.station.Base
         A (1,:) double = 1;        % cross sectional area
         I (3,3,:) double = eye(3);   % 2nd Moment of Area tensor
         J (1,:) double = 1         % Torsional Constant
-        tau (3,3,:) double = eye(3); % elongation tensor
+        Tau (3,3,:) double = eye(3); % elongation tensor
         Mat = baff.Material.Stiff;
     end
+    properties(Dependent,Hidden)
+        tau % Deprecated: use Tau
+    end
     methods
+        function val = get.tau(obj)
+            baff.warnDeprecated("baff.station.Beam.tau","baff.station.Beam.Tau");
+            val = obj.Tau;
+        end
+        function set.tau(obj,val)
+            baff.warnDeprecated("baff.station.Beam.tau","baff.station.Beam.Tau");
+            obj.Tau = val;
+        end
         function set.A(obj,val)
             if size(val,2)~= obj.N
                 error('Columns of A must be equal to one of the number of stations')
@@ -41,19 +52,50 @@ classdef Beam < baff.station.Base
             end
             obj.I = val;
         end
-        function set.tau(obj,val)
+        function set.Tau(obj,val)
             if size(val,1) ~= 3 || size(val,2) ~= 3
-                error('tau must must be 3x3xN')
+                error('Tau must must be 3x3xN')
             end
             if size(val,3)~= obj.N
-                error('pages of tau must be equal to one of the number of stations')
+                error('pages of Tau must be equal to one of the number of stations')
             end
-            obj.tau = val;
+            obj.Tau = val;
         end
     end
+    % HDF5 storage
     methods (Static)
-        obj = FromBaff(filepath,loc);
-        TemplateHdf5(filepath,loc);
+        function props = Hdf5Props()
+            %Hdf5Props numeric properties stored in the HDF5 file: {property, rows}
+            props = {"Eta",1; "EtaDir",3; "StationDir",3; ...
+                "A",1; "I",9; "J",1; "Tau",9};
+        end
+        function grp = Hdf5Group()
+            grp = "BeamStations";
+        end
+        function obj = FromBaff(filepath,loc)
+            %FromBaff build beam stations from a Baff HDF5 file
+            obj = baff.station.Base.ReadStations(@baff.station.Beam.Blank,filepath,loc);
+        end
+        function TemplateHdf5(filepath,loc)
+            %TemplateHdf5 create the HDF5 datasets for beam stations
+            baff.h5.create(filepath,sprintf('%s/%s',loc,baff.station.Beam.Hdf5Group()),baff.station.Beam.Hdf5Props());
+            baff.Material.TemplateHdf5(filepath,loc);
+        end
+    end
+    methods
+        function WriteExtras(obj,filepath,loc)
+            %WriteExtras write the (unique) materials, and the index of each station's material
+            Mats = [obj.Mat];
+            [~,ia,ic] = unique(Key(Mats));
+            Mats(ia).ToBaff(filepath,loc);
+            h5writeatt(filepath,sprintf('%s/',loc),'MatsIdx', ic);
+        end
+        function ReadExtras(obj,filepath,loc)
+            %ReadExtras read the materials of each station
+            aIdx = h5readatt(filepath,[loc,'/'],'MatsIdx');
+            Mats = baff.Material.FromBaff(filepath,loc);
+            obj.Mat = Mats(aIdx);
+        end
     end
     % constructor
     methods
@@ -67,7 +109,7 @@ classdef Beam < baff.station.Base
                 opts.A = 1;
                 opts.I = eye(3);
                 opts.J = 1;
-                opts.tau = eye(3);
+                opts.Tau = eye(3);
             end
             obj = obj@baff.station.Base(eta);
             N = obj.N;
@@ -77,7 +119,7 @@ classdef Beam < baff.station.Base
             obj.A = SetStationProp(opts.A,N);
             obj.I = SetStationMatrixProp(opts.I,N);
             obj.J = SetStationProp(opts.J,N);
-            obj.tau = SetStationMatrixProp(opts.tau,N);
+            obj.Tau = SetStationMatrixProp(opts.Tau,N);
             obj.Mat = SetStationProp(opts.Mat,N);
         end
     end
@@ -106,7 +148,7 @@ classdef Beam < baff.station.Base
                 obj.J(ii) = varargin{i}.J;
                 obj.Mat(ii) = varargin{i}.Mat;
                 obj.I(:,:,ii) = varargin{i}.I;
-                obj.tau(:,:,ii) = varargin{i}.tau;
+                obj.Tau(:,:,ii) = varargin{i}.Tau;
             end
         end
         function val = eq(obj1,obj2)
@@ -114,7 +156,7 @@ classdef Beam < baff.station.Base
                 all(obj1.Eta == obj2.Eta) && all(obj1.EtaDir == obj2.EtaDir,"all") ...
                 && all(obj1.StationDir == obj2.StationDir,"all") && all(obj1.A == obj2.A) ...
                 && all(obj1.J == obj2.J) && all(obj1.I == obj2.I,"all") ...
-                && all(obj1.tau == obj2.tau,"all");
+                && all(obj1.Tau == obj2.Tau,"all") && obj1.Mat == obj2.Mat;
         end
         function out = GetIndex(obj,i)
             if any(i>obj.N | i<1)
@@ -126,7 +168,8 @@ classdef Beam < baff.station.Base
             out.A = obj.A(i);
             out.I = obj.I(:,:,i);
             out.J = obj.J(i);
-            out.tau = obj.tau(:,:,i);
+            out.Tau = obj.Tau(:,:,i);
+            out.Mat = obj.Mat(i);
         end
         function obj = SetIndex(obj,i,val,opts)
             arguments
@@ -147,7 +190,7 @@ classdef Beam < baff.station.Base
             obj.A(i) = val.A;
             obj.J(i) = val.J;
             obj.I(:,:,i) = val.I;
-            obj.tau(:,:,i) = val.tau;
+            obj.Tau(:,:,i) = val.Tau;
             obj.Mat(i) = val.Mat;
         end
     end
@@ -159,7 +202,7 @@ classdef Beam < baff.station.Base
                 error('Length of station obj must be 1')
             end
             obj = baff.station.Beam(EtaArray,EtaDir=obj.EtaDir,StationDir=obj.StationDir,...
-                A=obj.A,I=obj.I,J=obj.J,tau=obj.tau,Mat=obj.Mat);
+                A=obj.A,I=obj.I,J=obj.J,Tau=obj.Tau,Mat=obj.Mat);
         end
     
         function [EtaCoM,mass] = GetEtaCoM(obj)
@@ -242,7 +285,7 @@ classdef Beam < baff.station.Base
             beta3 = permute(beta,[1,3,2]);
             alpha3 = permute(alpha,[1,3,2]);
             out.I = obj.I(:, :, idx_low) .* beta3 + obj.I(:, :, idx_high) .* alpha3;
-            out.tau = obj.tau(:, :, idx_low) .* beta3 + obj.tau(:, :, idx_high) .* alpha3;
+            out.Tau = obj.Tau(:, :, idx_low) .* beta3 + obj.Tau(:, :, idx_high) .* alpha3;
             
             % Direction vectors and materials use "previous" method (no interpolation)
             out.EtaDir = obj.EtaDir(:, idx_low);
@@ -280,7 +323,7 @@ classdef Beam < baff.station.Base
             end
             r = diameter/2;
             A = pi*r^2;
-            I = pi.*r^4.*diag([0.25,0.25,0.5]);
+            I = pi.*r^4.*diag([0.5,0.25,0.25]); % polar moment about the beam axis (x), bending about y and z
             J = pi*diameter^4/32;
             obj = baff.station.Beam(eta, I=I, A=A, J=J, Mat=opts.Mat);
         end
@@ -294,7 +337,7 @@ classdef Beam < baff.station.Base
             r_outer = outer_diameter/2;
             r_inner = inner_diameter/2;
             A = pi*(r_outer^2 - r_inner^2);
-            I = pi.*(r_outer^4 - r_inner^4).*diag([0.25,0.25,0.5]);
+            I = pi.*(r_outer^4 - r_inner^4).*diag([0.5,0.25,0.25]); % polar moment about the beam axis (x), bending about y and z
             J = pi/2*(r_outer^4 - r_inner^4);
             obj = baff.station.Beam(eta, I=I, A=A, J=J, Mat=opts.Mat);
         end
@@ -310,8 +353,9 @@ classdef Beam < baff.station.Base
                 error('Thickness is too large for given dimensions')
             end
             A = height*width - (height-2*thickness)*(width-2*thickness);
-            Iyy = (height*width^3 - (height-2*thickness)*(width-2*thickness)^3)/12;
-            Izz = (width*height^3 - (width-2*thickness)*(height-2*thickness)^3)/12;
+            % as for Bar: bending about y goes with the height cubed
+            Iyy = (width*height^3 - (width-2*thickness)*(height-2*thickness)^3)/12;
+            Izz = (height*width^3 - (height-2*thickness)*(width-2*thickness)^3)/12;
             Ixx = Iyy + Izz;
             if height>=width
                 a = height;
@@ -325,24 +369,27 @@ classdef Beam < baff.station.Base
             I = diag([Ixx,Iyy,Izz]);
             obj = baff.station.Beam(eta, I=I, A=A, J=J, Mat=opts.Mat);
         end
-        function Vol = NormVolume(obj,etaLim)
+    end
+    methods
+        function Vol = GetNormVolume(obj,etaLim)
+            %GETNORMVOLUME span normalised volume of the beam (between etaLim, default whole beam)
             arguments
                 obj
-                etaLim = [0,1]
+                etaLim = [nan,nan]
             end
-            Vol = sum(NormVolumes(obj,etaLim));
+            Vol = sum(obj.GetNormVolumes(etaLim));
         end
-
-        function Vol = NormVolumes(obj,etaLim)
+        function Vol = GetNormVolumes(obj,etaLim)
+            %GETNORMVOLUMES span normalised volume of the beam between each station (frustum approximation)
             arguments
                 obj
-                etaLim = [0,1]
+                etaLim = [nan,nan]
             end
             etas = obj.Eta;
             As = obj.A;
-            if any(~ismember(etaLim,etas))
-                idx = etas_full>=etaLim(1) & etas_full<=etaLim(2);
-                As = [interp1(etas,As,etaLim(1)),As(idx),interp1(etas,As,etaLim(2))];
+            if ~isnan(etaLim(1))
+                idx = etas>etaLim(1) & etas<etaLim(2);
+                As = [obj.InterpolateAtLimit(As,etaLim(1),true),As(idx),obj.InterpolateAtLimit(As,etaLim(2),false)];
                 etas = [etaLim(1),etas(idx),etaLim(2)];
             end
             A1 = As(2:end);
@@ -350,6 +397,21 @@ classdef Beam < baff.station.Base
             z = etas(2:end)-etas(1:end-1);
             Vol = 1/3*z.*(A2+sqrt(A2.*A1)+A1);
         end
+        function Vol = NormVolume(obj,etaLim)
+            %NORMVOLUME legacy name for GetNormVolume
+            arguments
+                obj
+                etaLim = [nan,nan]
+            end
+            Vol = obj.GetNormVolume(etaLim);
+        end
+        function Vol = NormVolumes(obj,etaLim)
+            %NORMVOLUMES legacy name for GetNormVolumes
+            arguments
+                obj
+                etaLim = [nan,nan]
+            end
+            Vol = obj.GetNormVolumes(etaLim);
+        end
     end
 end
-

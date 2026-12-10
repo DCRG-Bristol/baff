@@ -17,7 +17,9 @@ Currently BAFF geometries can only be generated in Matlab, however all BAFF airc
 
 ### Prerequisites
 
-This product was developed in MATLAB 9.12 (2022a)
+Requires MATLAB R2022a (9.12) or later. The toolbox was developed on R2022a, and the test suite was last run on R2025b.
+
+See [docs/hdf5_schema.rst](docs/hdf5_schema.rst) for a description of the HDF5 file format.
 
 ## Running the tests
 - To run the core set of tests type `runtests([path/to/folder/tests])`

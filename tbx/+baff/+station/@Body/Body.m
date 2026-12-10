@@ -20,9 +20,24 @@ classdef Body < baff.station.Beam
             end
         end
     end
+    % HDF5 storage
     methods (Static)
-        obj = FromBaff(filepath,loc);
-        TemplateHdf5(filepath,loc);
+        function props = Hdf5Props()
+            %Hdf5Props numeric properties stored in the HDF5 file: {property, rows}
+            props = [baff.station.Beam.Hdf5Props(); {"Radius",1}];
+        end
+        function grp = Hdf5Group()
+            grp = "BodyStations";
+        end
+        function obj = FromBaff(filepath,loc)
+            %FromBaff build body stations from a Baff HDF5 file
+            obj = baff.station.Base.ReadStations(@baff.station.Body.Blank,filepath,loc);
+        end
+        function TemplateHdf5(filepath,loc)
+            %TemplateHdf5 create the HDF5 datasets for body stations
+            baff.h5.create(filepath,sprintf('%s/%s',loc,baff.station.Body.Hdf5Group()),baff.station.Body.Hdf5Props());
+            baff.Material.TemplateHdf5(filepath,loc);
+        end
     end
     % constructor
     methods
@@ -34,7 +49,7 @@ classdef Body < baff.station.Beam
                 opts.A = 1;
                 opts.I = eye(3);
                 opts.J = 1;
-                opts.tau = eye(3);
+                opts.Tau = eye(3);
                 opts.EtaDir = [1;0;0];
                 opts.StationDir = [0;1;0];
             end
@@ -68,7 +83,7 @@ classdef Body < baff.station.Beam
                 obj.J(ii) = varargin{i}.J;
                 obj.Mat(ii) = varargin{i}.Mat;
                 obj.I(:,:,ii) = varargin{i}.I;
-                obj.tau(:,:,ii) = varargin{i}.tau;
+                obj.Tau(:,:,ii) = varargin{i}.Tau;
                 obj.Radius(ii) = varargin{i}.Radius;
             end
         end
@@ -85,7 +100,8 @@ classdef Body < baff.station.Beam
             out.A = obj.A(i);
             out.I = obj.I(:,:,i);
             out.J = obj.J(i);
-            out.tau = obj.tau(:,:,i);
+            out.Tau = obj.Tau(:,:,i);
+            out.Mat = obj.Mat(i);
             out.Radius = obj.Radius(i);
         end
         function obj = SetIndex(obj,i,val)
@@ -99,7 +115,8 @@ classdef Body < baff.station.Beam
             obj.A(i) = val.A;
             obj.J(i) = val.J;
             obj.I(:,:,i) = val.I;
-            obj.tau(:,:,i) = val.tau;
+            obj.Tau(:,:,i) = val.Tau;
+            obj.Mat(i) = val.Mat;
             obj.Radius(i) = val.Radius;
         end
     end
@@ -110,17 +127,19 @@ classdef Body < baff.station.Beam
                 error('Length of station obj must be 1')
             end
             obj = baff.station.Body(EtaArray,EtaDir=obj.EtaDir,StationDir=obj.StationDir,...
-                A=obj.A,I=obj.I,J=obj.J,tau=obj.tau,Mat=obj.Mat,radius=obj.Radius);
+                A=obj.A,I=obj.I,J=obj.J,Tau=obj.Tau,Mat=obj.Mat,radius=obj.Radius);
         end
 
-        function Vol = NormVolume(obj,etaLim)
+        function Vol = GetNormVolume(obj,etaLim)
+            %GETNORMVOLUME span normalised volume of the body (between etaLim, default whole body)
             arguments
                 obj
-                etaLim = [0,1]
+                etaLim = [nan,nan]
             end
-            Vol = sum(NormVolumes(obj,etaLim));
+            Vol = sum(obj.GetNormVolumes(etaLim));
         end
-        function Vol = NormVolumes(obj,etaLim)
+        function Vol = GetNormVolumes(obj,etaLim)
+            %GETNORMVOLUMES span normalised volume of the body between each station (conical frustums)
             arguments
                 obj
                 etaLim = [nan,nan]
@@ -129,7 +148,7 @@ classdef Body < baff.station.Beam
             Rs = obj.Radius;
             if ~isnan(etaLim(1))
                 idx = etas>etaLim(1) & etas<etaLim(2);
-                Rs = [interp1(etas,Rs,etaLim(1)),Rs(idx),interp1(etas,Rs,etaLim(2))];
+                Rs = [obj.InterpolateAtLimit(Rs,etaLim(1),true),Rs(idx),obj.InterpolateAtLimit(Rs,etaLim(2),false)];
                 etas = [etaLim(1),etas(idx),etaLim(2)];
             end
             A1 = Rs(2:end);
@@ -137,13 +156,28 @@ classdef Body < baff.station.Beam
             z = etas(2:end)-etas(1:end-1);
             Vol = 1/3*z*pi.*(A2.^2+A2.*A1+A1.^2);
         end
-        function Area = NormWettedArea(obj)
+        function Area = GetWettedArea(obj,len)
+            %GETWETTEDAREA wetted (surface) area of the body, including a flat disc at each end
+            %   Each section is a conical frustum, with a lateral area pi*(R1+R2)*slant length.
+            %
+            %Args:
+            %   len (double): length of the body that eta is normalised by (default 1)
+            arguments
+                obj
+                len (1,1) double = 1
+            end
             etas = obj.Eta;
             Rs = obj.Radius;
-            span = etas(2:end)-etas(1:end-1);
-            Area = sum(span.*pi.*(Rs(1:end-1)+Rs(2:end)));
+            % length of each section along its reference line
+            axial = (etas(2:end)-etas(1:end-1)).*vecnorm(obj.EtaDir(:,1:end-1))*len;
+            slant = sqrt(axial.^2 + (Rs(2:end)-Rs(1:end-1)).^2);
+            Area = sum(pi*(Rs(1:end-1)+Rs(2:end)).*slant);
             % add area at start and end
             Area = Area + pi*Rs(1)^2 + pi*Rs(end)^2;
+        end
+        function Area = NormWettedArea(obj)
+            %NORMWETTEDAREA wetted area of the body if it was 1 long (legacy: use GetWettedArea(len))
+            Area = obj.GetWettedArea(1);
         end
 
         function out = interpolate(obj,N,method,PreserveOld)
@@ -178,7 +212,7 @@ classdef Body < baff.station.Beam
             beta3 = permute(beta,[1,3,2]);
             alpha3 = permute(alpha,[1,3,2]);
             out.I = obj.I(:, :, idx_low) .* beta3 + obj.I(:, :, idx_high) .* alpha3;
-            out.tau = obj.tau(:, :, idx_low) .* beta3 + obj.tau(:, :, idx_high) .* alpha3;
+            out.Tau = obj.Tau(:, :, idx_low) .* beta3 + obj.Tau(:, :, idx_high) .* alpha3;
 
             % Direction vectors and materials use "previous" method (no interpolation)
             out.EtaDir = obj.EtaDir(:, idx_low);

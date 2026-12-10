@@ -2,7 +2,7 @@ classdef Hinge < baff.Element
     %HINGE Hinge element
     properties
         HingeVector = [1;0;0]; % orientation of the hinge in the local coordinate system
-        Rotation = 0; % rotation of the hinge around the hinge vector
+        Rotation = 0; % rotation of the hinge around the hinge vector [deg]
         K = 1e-4; % stiffness of the hinge
         C = 0; % damping of the hinge
         isLocked = false; % whether the hinge is locked or not
@@ -11,8 +11,19 @@ classdef Hinge < baff.Element
         RefLength = 1; % reference length for the hinge, used for drawing
     end
     methods(Static)
-        obj = FromBaff(filepath,loc);
-        TemplateHdf5(filepath,loc);
+        function props = Hdf5Props()
+            %Hdf5Props numeric properties stored in the HDF5 file: {property, rows}
+            props = [baff.Element.Hdf5Props(); ...
+                {"HingeVector",3; "Rotation",1; "K",1; "C",1; "isLocked",1}];
+        end
+        function obj = FromBaff(filepath,loc)
+            %FromBaff build Hinge elements from a Baff HDF5 file
+            obj = baff.Element.ReadElements(@()baff.Hinge(),filepath,loc);
+        end
+        function TemplateHdf5(filepath,loc)
+            %TemplateHdf5 create the HDF5 datasets for this element type
+            baff.Element.TemplateHdf5(filepath,loc,baff.Hinge.Hdf5Props());
+        end
     end
     methods
         function val = getType(obj)
