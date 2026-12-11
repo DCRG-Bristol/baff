@@ -67,26 +67,26 @@ Common element datasets
 
 Every element group ``/BAFF/<Type>/`` has attribute ``Qty`` (number of elements, N) and these datasets:
 
-==============  ==========  =======================================================================
-Dataset         Shape       Description
-==============  ==========  =======================================================================
-``Index``       ``1 x N``   Unique id of the element (1-based, unique across the whole model).
-``Name``        ``1 x N``   Element name (string).
-``Parent``      ``1 x N``   ``Index`` of the parent element, ``0`` if the element has no parent (an *orphan*).
-``Children``    ``256 x N`` ``Index`` of each child. Unused rows are ``0`` or ``NaN`` (both mean "no child").
-                            At most 256 children per element.
-``Offset``      ``3 x N``   Position of the element's origin relative to its attachment point on the parent,
-                            in the **parent's** axes.
-``A``           ``9 x N``   3x3 rotation matrix of the element's axes relative to the parent's axes
-                            (column-major).
-``Eta``         ``1 x N``   Where on the parent's reference line the element is attached (normalised
-                            position, see *Reference lines*).
-``EtaLength``   ``1 x N``   Length the element's own ``Eta`` is normalised by (the "length" of a beam).
-``isAbsolute``  ``1 x N``   *optional* (default 0). 1 if the element is located in the global frame rather than
-                            relative to its parent.
-``Meta``        ``1 x N``   JSON string of free-form user data (``{}`` if none). Round-tripping through JSON
-                            is lossy for some types (e.g. scalars vs 1-element arrays).
-==============  ==========  =======================================================================
+==============  ============  =======================================================================
+Dataset         Shape         Description
+==============  ============  =======================================================================
+``Index``       ``1 x N``     Unique id of the element (1-based, unique across the whole model).
+``Name``        ``1 x N``     Element name (string).
+``Parent``      ``1 x N``     ``Index`` of the parent element, ``0`` if the element has no parent (an *orphan*).
+``Children``    ``256 x N``   ``Index`` of each child. Unused rows are ``0`` or ``NaN`` (both mean "no child").
+                              At most 256 children per element.
+``Offset``      ``3 x N``     Position of the element's origin relative to its attachment point on the parent,
+                              in the **parent's** axes.
+``A``           ``9 x N``     3x3 rotation matrix of the element's axes relative to the parent's axes
+                              (column-major).
+``Eta``         ``1 x N``     Where on the parent's reference line the element is attached (normalised
+                              position, see *Reference lines*).
+``EtaLength``   ``1 x N``     Length the element's own ``Eta`` is normalised by (the "length" of a beam).
+``isAbsolute``  ``1 x N``     *optional* (default 0). 1 if the element is located in the global frame rather than
+                              relative to its parent.
+``Meta``        ``1 x N``     JSON string of free-form user data (``{}`` if none). Round-tripping through JSON
+                              is lossy for some types (e.g. scalars vs 1-element arrays).
+==============  ============  =======================================================================
 
 **Placing an element.** If a child of element *P* has offset *o*, rotation *A* and eta *e*, a point ``x``
 given in the child's axes is, in the parent's axes::
