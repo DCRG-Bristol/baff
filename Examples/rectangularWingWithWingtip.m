@@ -31,25 +31,25 @@ inertias = [ones(1,5)*82,26;ones(1,5)*73,32;ones(1,5)*151,56]*1e-6;
 for i = 1:length(xs)
     tmp_mass = baff.Mass(mass(i));
     tmp_mass.Eta = ys(i)/(L*eta_hinge);
-    tmp_mass.Offset(1) = xs(i);
+    tmp_mass.Offset(2) = xs(i); % chordwise position (y), beam runs along x
     tmp_mass.Name = sprintf('tmp_mass_%.0f',i);
-    tmp_mass.InertiaTensor = diag(inertias(:,i)');
+    tmp_mass.InertiaTensor = diag(inertias([2 1 3],i)'); % rows were [chordwise, spanwise, z]; now x is spanwise
     tmp_mass.mass= mass(i);
     mainBeam.add(tmp_mass);
 end
 % create hinge
 hinge = baff.Hinge();
-hinge.HingeVector = dcrg.rotzd(FlareAngle)*[1;0;0];
+hinge.HingeVector = dcrg.rotzd(-FlareAngle)*[0;1;0]; % roughly chordwise (local y), flared
 hinge.Rotation = -FoldAngle;
 hinge.isLocked = 0;
 hinge.Eta = 1;
-hinge.Offset = [(BarChordwisePos-0.5)*WingChord L*(eta_hinge-eta_beam) 0];
+hinge.Offset = [L*(eta_hinge-eta_beam) (BarChordwisePos-0.5)*WingChord 0];
 hinge.Name = 'SAH';
 mainBeam.add(hinge);
 
 % add wingtip
 wingtip = baff.Wing.UniformWing(0.2,4e-3,30e-3,baff.Material.Stiff,WingChord,0.5,NStations=4);
-wingtip.Eta = 1;
+wingtip.Eta = 0;
 wingtip.Name = 'Wingtip';
 hinge.add(wingtip);
 
@@ -58,9 +58,9 @@ wingtip.ControlSurfaces(1) =  baff.ControlSurface("Tab",[0.5 0.95],[0.3 0.3]);
 
 %add wingtip mass
 tmp_mass = baff.Mass(0.167);
-tmp_mass.Offset = [-WingChord/4-0.022,0.087,0];
+tmp_mass.Offset = [0.087,-WingChord/4-0.022,0];
 tmp_mass.Name = 'wingtip_mass';
-tmp_mass.InertiaTensor = diag([942,122,1057])*1e-6;
+tmp_mass.InertiaTensor = diag([122,942,1057])*1e-6;
 wingtip.add(tmp_mass);
 
 % Add Constraint

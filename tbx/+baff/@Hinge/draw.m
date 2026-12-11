@@ -22,7 +22,11 @@ p.Tag = 'Hinge';
 K = [0,-obj.HingeVector(3),obj.HingeVector(2);...
     obj.HingeVector(3),0,-obj.HingeVector(1);...
     -obj.HingeVector(2),obj.HingeVector(1),0];
-opts.A = opts.A * (eye(3)+sind(obj.Rotation)*K+(1-cosd(obj.Rotation))*K^2);
+% rotate the children about the hinge. draw@Element locates the hinge at opts.Origin + opts.A*obj.Offset,
+% so shift the origin to keep the hinge point where it is, independent of the rotation
+A_rot = opts.A * (eye(3)+sind(obj.Rotation)*K+(1-cosd(obj.Rotation))*K^2);
+opts.Origin = opts.Origin + (opts.A - A_rot)*obj.Offset;
+opts.A = A_rot;
 %plot children
 optsCell = namedargs2cell(opts);
 plt_obj = draw@baff.Element(obj,optsCell{:});
