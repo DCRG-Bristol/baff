@@ -102,7 +102,9 @@ jobs:
 
       - name: Run the CI checks on the bump commit
         if: github.ref_name != 'master'
-        run: gh workflow run ci.yml --ref "$BRANCH"
+        # GitHub only allows a workflow to be started by hand once ci.yml exists on the default branch
+        run: |
+          gh workflow run ci.yml --ref "$BRANCH" || echo "::warning::Could not start ci.yml (it must exist on the default branch first). Run it from the Actions tab, or close and reopen the PR."
 
       - name: Already on master
         if: github.ref_name == 'master'
