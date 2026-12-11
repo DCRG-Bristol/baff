@@ -51,6 +51,9 @@ and this project adheres to [Explicit Versioning](https://github.com/exadra37-ve
  - `+`, `-`, `.*`, `./` on stations changed the operand, so `body1 + body2` modified `body1` and `body2`
  - Stations not starting at eta = 0 could not be queried with `GetPos`
  - `Wing.DistributeForce` ignored the `EtaLimits` option
+ - `Hinge.draw` rotated the hinge offset along with the hinge, so the wing beyond a hinge did not pivot about the hinge point
+ - Examples `ToyAircraft`, `rectangularWingWithWingtip` and `gen_goland_wing` updated for the current rotation convention and beam along x (wings were facing backwards / out of position)
+ - tests/HingeAndExampleTest.m: hinge pivot and example orientation tests
 
 ## [0.2.0.x]
 ### Added
