@@ -136,3 +136,13 @@ All elements have the method ``.draw()``, which draws the object (and all its ch
 Other examples of Baff models can be found here https://github.com/DCRG-Bristol/aeroelastic_examples/tree/master/tbx/%2Bae_models 
 
 More documentation to follow...
+
+File Format
++++++++++++
+The layout of the HDF5 files, for reading / writing Baff files from other languages, is described in :doc:`hdf5_schema`.
+
+.. toctree::
+   :hidden:
+   :maxdepth: 1
+
+   hdf5_schema

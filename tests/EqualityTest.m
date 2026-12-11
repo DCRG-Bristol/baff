@@ -42,9 +42,9 @@ classdef EqualityTest < matlab.unittest.TestCase
         end
         %% test stations
         function BeamStationsEqTest(testCase)
-            st1 = baff.station.Beam(0,"A",2,"EtaDir",[0;0.4;0],"I",rand(3),"tau",rand(3));
-            st2 = baff.station.Beam(0,"A",2,"EtaDir",[0;0.4;0],"I",rand(3),"tau",rand(3));
-            st3 = baff.station.Beam(0,"A",2,"EtaDir",[0;0.4;0],"I",st1.I,"tau",st1.tau);
+            st1 = baff.station.Beam(0,"A",2,"EtaDir",[0;0.4;0],"I",rand(3),"Tau",rand(3));
+            st2 = baff.station.Beam(0,"A",2,"EtaDir",[0;0.4;0],"I",rand(3),"Tau",rand(3));
+            st3 = baff.station.Beam(0,"A",2,"EtaDir",[0;0.4;0],"I",st1.I,"Tau",st1.Tau);
             testCase.assertTrue(st1 == st3);
             testCase.assertFalse(st1 ~= st3);
 

@@ -4,8 +4,19 @@ classdef Constraint < baff.Element
         ComponentNums = 123456; % constrained component numbers (123 XYZ, 456 rotation about XYZ). 
     end
     methods(Static)
-        obj = FromBaff(filepath,loc);
-        TemplateHdf5(filepath,loc);
+        function props = Hdf5Props()
+            %Hdf5Props numeric properties stored in the HDF5 file: {property, rows}
+            props = [baff.Element.Hdf5Props(); ...
+                {"ComponentNums",1}];
+        end
+        function obj = FromBaff(filepath,loc)
+            %FromBaff build Constraint elements from a Baff HDF5 file
+            obj = baff.Element.ReadElements(@()baff.Constraint(),filepath,loc);
+        end
+        function TemplateHdf5(filepath,loc)
+            %TemplateHdf5 create the HDF5 datasets for this element type
+            baff.Element.TemplateHdf5(filepath,loc,baff.Constraint.Hdf5Props());
+        end
     end
     methods
         function val = getType(obj)

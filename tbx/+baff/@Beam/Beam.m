@@ -4,7 +4,7 @@ classdef Beam < baff.Element
     %   It is based on the notion of beam stations defined in the Stations property.
     %   These stations describe the variation in properties of a 1D beam line through space. Each station describes the properties of the beam at a specific normilised point (Eta) along its length.
     properties
-        Stations (1,1) baff.station.Beam = [baff.station.Beam(0),baff.station.Beam(1)];  % Beam Station properties
+        Stations (1,:) baff.station.Beam % Beam Station properties (a fresh default is created in the constructor, as stations are handle objects)
     end
 
     methods(Static)
@@ -35,15 +35,13 @@ classdef Beam < baff.Element
                 CompOpts.eta = 0; % Eta value for the beam
                 CompOpts.Offset (3,1) double = [0,0,0]; % Offset of the beam element from its parent
                 CompOpts.Name = "Beam"; % Name of the beam element
-                opts.Stations = baff.station.Beam.empty; % Beam stations to be used for the beam element
+                opts.Stations = [baff.station.Beam(0),baff.station.Beam(1)]; % Beam stations to be used for the beam element
                 opts.EtaLength (1,1) double = 1; % Length of the beam element.
 
             end
             CompStruct = namedargs2cell(CompOpts);
             obj = obj@baff.Element(CompStruct{:});
-            if ~isempty(opts.Stations)
-                obj.Stations = opts.Stations;
-            end
+            obj.Stations = opts.Stations;
             obj.EtaLength = opts.EtaLength;
         end
         function x = GetBeamLength(obj)
@@ -98,12 +96,11 @@ classdef Beam < baff.Element
                 length (1,1) double = 1; % Length of the beam element
                 height (1,1) double = 0.1; % Height of the beam element
                 width (1,1) double = 0.1; % Width of the beam element
-                Material baff.Material = baff.Material(); % Material of the beam element
+                Material baff.Material = baff.Material.Stiff; % Material of the beam element
             end
             obj = baff.Beam();
             obj.EtaLength = length;
-            station = baff.BeamStation.Bar(0,height,width,Mat=Material);
-            obj.Stations = station.Duplicate([0 1]);
+            obj.Stations = baff.station.Beam.Bar([0 1],height,width,Mat=Material);
         end
     end
 end

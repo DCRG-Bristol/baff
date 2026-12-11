@@ -15,11 +15,24 @@ classdef Material
     methods (Static)
         obj = FromBaff(filepath,loc);
         TemplateHdf5(filepath,loc);
+        function props = Hdf5Props()
+            %Hdf5Props numeric properties stored in the HDF5 file: {property, rows}
+            props = {"E",1; "G",1; "rho",1; "nu",1; "yield",1; "uts",1};
+        end
     end
     
     methods
+        function key = Key(obj)
+            %KEY returns a string that is identical for identical Materials (and different otherwise).
+            %   Used to find the unique Materials when writing to HDF5. Unlike Hash it can not collide.
+            key = strings(size(obj));
+            for i = 1:numel(obj)
+                key(i) = sprintf('%s|%.17g|%.17g|%.17g|%.17g|%.17g|%.17g',obj(i).Name,...
+                    obj(i).E,obj(i).G,obj(i).rho,obj(i).nu,obj(i).yield,obj(i).uts);
+            end
+        end
         function val = Hash(obj)
-            %HASH returns a unique number used to sort / indentify unique Materials.
+            %HASH returns a number used to sort / indentify Materials (legacy: different Materials can share a hash, see Key).
             val = zeros(size(obj));
             for i = 1:length(val)
                 val(i) = sum(double(char(obj(i).Name))) + obj(i).E + obj(i).G + obj(i).rho + obj(i).nu;
@@ -41,10 +54,14 @@ classdef Material
             end
             val = true;
             for i = 1:length(obj1)
+                val = val && obj1(i).Name == obj2(i).Name;
                 val = val && obj1(i).E == obj2(i).E;
                 val = val && obj1(i).G == obj2(i).G;
                 val = val && obj1(i).rho == obj2(i).rho;
                 val = val && obj1(i).nu == obj2(i).nu;
+                % yield and uts are nan if not set
+                val = val && isequaln(obj1(i).yield,obj2(i).yield);
+                val = val && isequaln(obj1(i).uts,obj2(i).uts);
             end
         end
         function obj = Material(E,nu,rho,Name,opts)

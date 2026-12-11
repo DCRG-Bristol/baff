@@ -257,6 +257,13 @@ classdef Element < matlab.mixin.Heterogeneous & handle
             end
         end
         function BaffToProp(obj,filepath,loc)
+            %BaffToProp Populate the properties of (already constructed) elements from a Baff HDF5 file
+            %   Reads the properties common to all elements, then the extra numeric properties
+            %   listed in the class's Hdf5Props.
+            %
+            %Args:
+            %   filepath (string): Path to the Baff HDF5 file
+            %   loc (string): Location in the HDF5 file
             offs = h5read(filepath,sprintf('%s/Offset',loc));
             etas = h5read(filepath,sprintf('%s/Eta',loc));
             As = h5read(filepath,sprintf('%s/A',loc));
@@ -264,6 +271,11 @@ classdef Element < matlab.mixin.Heterogeneous & handle
             etaLengths = h5read(filepath,sprintf('%s/EtaLength',loc));
             Indexs = h5read(filepath,sprintf('%s/Index',loc));
             Metas = h5read(filepath,sprintf('%s/Meta',loc));
+            % isAbsolute was added later, so may be missing from older files
+            isAbs = false(1,length(obj));
+            if baff.h5.exists(filepath,sprintf('%s/isAbsolute',loc))
+                isAbs = h5read(filepath,sprintf('%s/isAbsolute',loc)) ~= 0;
+            end
             for i = 1:length(obj)
                 obj(i).Offset = offs(:,i);
                 obj(i).Eta = etas(i);
@@ -272,6 +284,24 @@ classdef Element < matlab.mixin.Heterogeneous & handle
                 obj(i).EtaLength = etaLengths(i);
                 obj(i).Index = Indexs(i);
                 obj(i).Meta = jsondecode(Metas(i));
+                obj(i).isAbsolute = isAbs(i);
+            end
+            % class specific numeric properties
+            props = obj(1).Hdf5Props();
+            data = baff.h5.readprops(filepath,loc,props);
+            for k = 1:size(props,1)
+                vals = data.(props{k,1});
+                if isempty(vals)
+                    continue % not in file, keep default
+                end
+                for i = 1:length(obj)
+                    current = obj(i).(props{k,1});
+                    v = reshape(vals(:,i),size(current));
+                    if islogical(current)
+                        v = v ~= 0;
+                    end
+                    obj(i).(props{k,1}) = v;
+                end
             end
         end
         function ToBaff(obj,filepath,loc)
@@ -291,6 +321,7 @@ classdef Element < matlab.mixin.Heterogeneous & handle
                 h5write(filepath,sprintf('%s/EtaLength',loc),[obj.EtaLength],[1 1],[1 N]);
                 h5write(filepath,sprintf('%s/Index',loc),[obj.Index],[1 1],[1 N]);
                 h5write(filepath,sprintf('%s/Meta',loc),arrayfun(@(x)string(jsonencode(x.Meta)),obj).',[1 1],[1 N]);
+                h5write(filepath,sprintf('%s/isAbsolute',loc),double([obj.isAbsolute]),[1 1],[1 N]);
                 pIdx = zeros(1,N);
                 for i = 1:N
                     if ~isempty(obj(i).Parent)
@@ -310,6 +341,8 @@ classdef Element < matlab.mixin.Heterogeneous & handle
                     end
                     h5write(filepath,sprintf('%s/Children',loc),child_idx,[1,1],[maxChildren N]);
                 end
+                % class specific numeric properties
+                baff.h5.writeprops(filepath,loc,obj,obj(1).Hdf5Props());
             end
         end
     end
@@ -322,7 +355,7 @@ classdef Element < matlab.mixin.Heterogeneous & handle
                 cIdx = cIdx(~isnan(cIdx(:,1)),:);
                 for i = 1:length(obj)
                     if pIdx(i) > 0
-                        obj(i).Parent = linker(i);
+                        obj(i).Parent = linker(pIdx(i));
                     end
                     for j = 1:size(cIdx,1)
                         if cIdx(j,i)>0
@@ -334,12 +367,30 @@ classdef Element < matlab.mixin.Heterogeneous & handle
         end
     end
     methods(Static)
-        function TemplateHdf5(filepath,loc)
+        function props = Hdf5Props()
+            %Hdf5Props Extra numeric properties a subclass stores in the HDF5 file
+            %   Subclasses override this (adding to their superclass's list) to have their properties
+            %   written / read / templated automatically by Element.ToBaff, Element.BaffToProp and
+            %   Element.TemplateHdf5. The properties common to all elements are handled by Element itself.
+            %
+            %Returns:
+            %   props (cell): Nx2 cell, each row is {propertyName, nRows}.
+            %       Properties are stored as (nRows x N) datasets, N being the number of elements.
+            %       Matrix properties (e.g. a 3x3) are flattened column-wise (nRows = 9).
+            props = cell(0,2);
+        end
+        function TemplateHdf5(filepath,loc,props)
             %TemplateHdf5 Create a template HDF5 file
             %
             %Args:
             %   filepath (string): Path to file
             %   loc (string): Location in file
+            %   props (cell): Extra properties to create datasets for (see Hdf5Props). Default none.
+            arguments
+                filepath
+                loc
+                props = baff.Element.Hdf5Props();
+            end
             h5create(filepath,sprintf('%s/Offset',loc),[3 inf],"Chunksize",[3,10]);
             h5create(filepath,sprintf('%s/Eta',loc),[1 inf],"Chunksize",[1,10]);
             h5create(filepath,sprintf('%s/A',loc),[9 inf],"Chunksize",[9,10]);
@@ -349,8 +400,28 @@ classdef Element < matlab.mixin.Heterogeneous & handle
             h5create(filepath,sprintf('%s/Parent',loc),[1 inf],"Chunksize",[1,10],"Fillvalue",nan);
             h5create(filepath,sprintf('%s/Children',loc),[256 inf],"Chunksize",[256,10],"Fillvalue",nan);
             h5create(filepath,sprintf('%s/Meta',loc),[1 inf],"Chunksize",[1,10],Datatype="string");
+            h5create(filepath,sprintf('%s/isAbsolute',loc),[1 inf],"Chunksize",[1,10]);
+            baff.h5.create(filepath,loc,props);
             h5writeatt(filepath,[loc,'/'],'Qty', 0);
+        end
+        function obj = ReadElements(ctor,filepath,loc)
+            %ReadElements Build an array of elements from a Baff HDF5 file
+            %   Helper for the FromBaff method of simple (non-station based) elements.
+            %
+            %Args:
+            %   ctor (function_handle): creates one default element, e.g. @()baff.Hinge()
+            %   filepath (string): Path to the Baff HDF5 file
+            %   loc (string): Location in the HDF5 file
+            Qty = h5readatt(filepath,[loc,'/'],'Qty');
+            if Qty == 0
+                obj = ctor();
+                obj = reshape(obj(1:0),0,0);
+                return
+            end
+            for i = 1:Qty
+                obj(i) = ctor(); %#ok<AGROW>
+            end
+            obj.BaffToProp(filepath,loc);
         end
     end
 end
-

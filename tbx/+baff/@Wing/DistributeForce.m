@@ -19,7 +19,7 @@ function obj = DistributeForce(obj,Nele,opts)
         if isnan(opts.EtaLimits(1))
             Etas = obj.AeroStations.Eta([1,end]);
         else
-            Etas = opts.Etas;
+            Etas = opts.EtaLimits;
         end
         if opts.IncludeTips
             etas = linspace(Etas(1),Etas(2),Nele);

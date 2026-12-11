@@ -8,8 +8,19 @@ classdef Point < baff.Element
         VectorPltScaling = 1;
     end
     methods(Static)
-        obj = FromBaff(filepath,loc);
-        TemplateHdf5(filepath,loc);
+        function props = Hdf5Props()
+            %Hdf5Props numeric properties stored in the HDF5 file: {property, rows}
+            props = [baff.Element.Hdf5Props(); ...
+                {"Force",3; "Moment",3}];
+        end
+        function obj = FromBaff(filepath,loc)
+            %FromBaff build Point elements from a Baff HDF5 file
+            obj = baff.Element.ReadElements(@()baff.Point(),filepath,loc);
+        end
+        function TemplateHdf5(filepath,loc)
+            %TemplateHdf5 create the HDF5 datasets for this element type
+            baff.Element.TemplateHdf5(filepath,loc,baff.Point.Hdf5Props());
+        end
     end
     methods
         function val = getType(obj)
@@ -26,8 +37,9 @@ classdef Point < baff.Element
             end
             val = eq@baff.Element(obj1,obj2);
             for i = 1:length(obj1)
-                val = val && all(obj1(i).Force == obj2(i).Force);
-                val = val && all(obj1(i).Moment == obj2(i).Moment);
+                % NaN (the default: "no load") is considered equal to NaN
+                val = val && isequaln(obj1(i).Force,obj2(i).Force);
+                val = val && isequaln(obj1(i).Moment,obj2(i).Moment);
             end
         end
         

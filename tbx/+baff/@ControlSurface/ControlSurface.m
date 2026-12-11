@@ -12,6 +12,18 @@ classdef ControlSurface
     methods (Static)
         obj = FromBaff(filepath,loc);
         TemplateHdf5(filepath,loc);
+        function obj = ResolveLinks(obj)
+            %ResolveLinks replace placeholder linked surfaces (name only) with the surface of that name in obj
+            %   obj is the array of control surfaces of one wing.
+            for i = 1:length(obj)
+                if ~isempty(obj(i).LinkedSurface)
+                    j = find([obj.Name] == obj(i).LinkedSurface.Name & (1:length(obj)) ~= i,1);
+                    if ~isempty(j)
+                        obj(i).LinkedSurface = obj(j);
+                    end
+                end
+            end
+        end
     end
     
     methods
@@ -30,6 +42,16 @@ classdef ControlSurface
                 val = val && obj1(i).Name == obj2(i).Name;
                 val = val && all(obj1(i).Etas == obj2(i).Etas);
                 val = val && all(obj1(i).pChord == obj2(i).pChord);
+                val = val && obj1(i).LinkedCoefficent == obj2(i).LinkedCoefficent;
+                % linked surfaces are compared by name (to avoid comparing chains of copies)
+                val = val && isequal(obj1(i).LinkedName(),obj2(i).LinkedName());
+            end
+        end
+        function name = LinkedName(obj)
+            %LinkedName name of the linked surface ("" if not linked)
+            name = "";
+            if ~isempty(obj.LinkedSurface)
+                name = obj.LinkedSurface.Name;
             end
         end
         function obj = ControlSurface(name,etas,pChords)

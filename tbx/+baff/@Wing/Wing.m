@@ -25,17 +25,17 @@ classdef Wing < baff.Beam
     end
     methods(Sealed=true)   
         function As = PlanformAreas(obj)
-            %PlanformArea returns the planform area of the wing between each aero station
-            As = length(obj);
-            for i = 1;length(obj)
+            %PlanformAreas returns the planform area of each wing in an array of wings
+            As = zeros(1,length(obj));
+            for i = 1:length(obj)
                 As(i) = obj(i).AeroStations.GetNormArea * obj(i).EtaLength;
             end
         end
         function bs = Spans(obj)
-            %Span returns the span of the wing between each aero station
-            bs = length(obj);
-            for i = 1;length(obj)
-                bs(i) = abs(obj(i).AeroStations(end).Eta-obj(i).AeroStations(1).Eta) * obj.EtaLength;
+            %Spans returns the span of each wing in an array of wings
+            bs = zeros(1,length(obj));
+            for i = 1:length(obj)
+                bs(i) = abs(obj(i).AeroStations.Eta(end)-obj(i).AeroStations.Eta(1)) * obj(i).EtaLength;
             end
         end
         function p = GetGlobalWingPos(obj,etas,pChord)
@@ -164,8 +164,8 @@ classdef Wing < baff.Beam
             %Args:
             %   cEta: the normailised chord at which to calculate the sweep angle
 
-            sweepAngles = zeros(1,length(obj)-1);
             aSt = obj.AeroStations;
+            sweepAngles = zeros(1,aSt.N-1);
             for i = 1:aSt.N-1
                 A = aSt.StationDir(:,i);
                 p1 = aSt.GetPos(aSt.Eta(i),cEta) + obj.Stations.GetPos(aSt.Eta(i))*obj.EtaLength;
@@ -201,7 +201,7 @@ classdef Wing < baff.Beam
                 barHeight
                 barWidth
                 Material
-                Chord (1,1) double = 1; % Chord of the wing
+                Chord (1,1) double = 1; % Chord of the wing (root Chord if taper Ratio not unity)
                 BeamLoc (1,1) double = 0.5; % Location of the beam in the chord
                 opts.NAeroStations (1,1) double = 2; % Number of aero stations
                 opts.NStations (1,1) double = 2; % Number of beam stations
@@ -209,12 +209,15 @@ classdef Wing < baff.Beam
                 opts.etaAeroMax (1,1) double = 1; % Maximum eta for aero stations
                 opts.etaBeamMax (1,1) double = 1; % Maximum eta for beam stations
                 opts.LiftCurveSlope (1,1) double = 2*pi; % Lift curve slope of the wing
+                opts.TaperRatio (1,1) double = 1;
             end
             % create root stations
             stations = baff.station.Beam.Bar(linspace(0,opts.etaBeamMax,opts.NStations),barHeight,barWidth,Mat=Material);
             aeroStation = baff.station.Aero(0,Chord,BeamLoc,LiftCurveSlope=opts.LiftCurveSlope,ThicknessRatio=0.12);
             %create end aero station
             aeroStations = aeroStation.Duplicate(linspace(opts.etaAeroMin,opts.etaAeroMax,opts.NAeroStations));
+            % add taper 
+            aeroStations.Chord = (1-(aeroStations.Eta*(1-opts.TaperRatio))).*aeroStations.Chord;
             %gen wing
             obj = baff.Wing(aeroStations);
             obj.EtaLength = length;

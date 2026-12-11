@@ -10,14 +10,19 @@ Currently BAFF geometries can only be generated in Matlab, however all BAFF airc
 [ADS](https://github.com/DCRG-Bristol/ads) - A tool to generate Nastran models and run aeroelastic simulations
 
 ## Getting Started
-- Either clone or download the repository
-- add the folder tbx to the path or instal with the Matlab Pacakge Manager (mpm)
-    - mpm install ads -u <INSTALL_DIR> --local -e --force
+- Install with [pim](https://github.com/DCRG-Bristol/pim), which also installs the packages BAFF depends on (see `requirements.txt`):
+    - `pim install -u https://github.com/DCRG-Bristol/baff.git`
+    - or, to work on a local clone: `pim install -u <path/to/baff> --local -e`
+- Or clone / download the repository, add the folder `tbx` to the path, and install the packages in `requirements.txt` yourself.
 - have a look at the examples in the 'Examples' folder to get a flavour of what you can currently do.
 
 ### Prerequisites
 
-This product was developed in MATLAB 9.12 (2022a)
+Requires MATLAB R2022a (9.12) or later. The toolbox was developed on R2022a, but the test suite is only run (in CI) on the latest MATLAB release, so older releases are not tested. Each GitHub release says which MATLAB version it was tested with.
+
+Requires the `dcrg` package from [matlab-utilities](https://github.com/DCRG-Bristol/matlab-utilities) (listed in `requirements.txt`). The library uses `dcrg.geom.Rodrigues`; the examples and tests also use `dcrg.rotxd` / `rotyd` / `rotzd` and `dcrg.tern`.
+
+See [docs/hdf5_schema.rst](docs/hdf5_schema.rst) for a description of the HDF5 file format.
 
 ## Running the tests
 - To run the core set of tests type `runtests([path/to/folder/tests])`

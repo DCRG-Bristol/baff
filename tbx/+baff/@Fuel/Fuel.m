@@ -9,8 +9,19 @@ classdef Fuel < baff.Mass
         Capacity
     end
     methods(Static)
-        obj = FromBaff(filepath,loc);
-        TemplateHdf5(filepath,loc);
+        function props = Hdf5Props()
+            %Hdf5Props numeric properties stored in the HDF5 file: {property, rows}
+            props = [baff.Mass.Hdf5Props(); ...
+                {"FillingLevel",1}];
+        end
+        function obj = FromBaff(filepath,loc)
+            %FromBaff build Fuel elements from a Baff HDF5 file
+            obj = baff.Element.ReadElements(@()baff.Fuel(0),filepath,loc);
+        end
+        function TemplateHdf5(filepath,loc)
+            %TemplateHdf5 create the HDF5 datasets for this element type
+            baff.Element.TemplateHdf5(filepath,loc,baff.Fuel.Hdf5Props());
+        end
     end
     methods
         function val = getType(obj)
@@ -18,6 +29,17 @@ classdef Fuel < baff.Mass
         end
     end
     methods
+        function val = eq(obj1,obj2)
+            %overloads the == operator to check the equality of two Fuel objects.
+            if length(obj1)~= length(obj2) || ~isa(obj2,'baff.Fuel')
+                val = false;
+                return
+            end
+            val = eq@baff.Mass(obj1,obj2);
+            for i = 1:length(obj1)
+                val = val && obj1(i).FillingLevel == obj2(i).FillingLevel;
+            end
+        end
         function obj = Fuel(mass,opts)
             %FUEL Construct an instance of this class
             %   Detailed explanation goes here

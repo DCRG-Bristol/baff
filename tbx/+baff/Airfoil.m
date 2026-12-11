@@ -120,8 +120,17 @@ methods
             end
         end
     end
+    function key = Key(obj)
+        %KEY returns a string that is identical for identical Airfoils (and different otherwise).
+        %   Used to find the unique Airfoils when writing to HDF5. Unlike Hash it can not collide.
+        key = strings(size(obj));
+        for i = 1:numel(obj)
+            key(i) = sprintf('%s|%.17g|%s',obj(i).Name,obj(i).Cl_max,...
+                sprintf('%.17g,',[obj(i).Etas(:);obj(i).Ys(:)]));
+        end
+    end
     function val = Hash(obj)
-        % A unique number used to sort / indentify unique Airfoils.
+        % A number used to sort / indentify Airfoils (legacy: different Airfoils can share a hash, see Key).
         val = zeros(size(obj));
         for i = 1:length(val)
             val(i) = sum(double(char(obj(i).Name))) + obj(i).NormArea + sum(obj(i).Ys,"all") + obj(i).NEta;
@@ -136,7 +145,9 @@ methods
         val = true;
         for i = 1:length(obj1)
             val = val && obj1(i).Name == obj2(i).Name;
-            val = val && obj1(i).NormArea == obj2(i).NormArea;
+            val = val && obj1(i).Cl_max == obj2(i).Cl_max;
+            val = val && isequal(obj1(i).Etas,obj2(i).Etas);
+            val = val && isequal(obj1(i).Ys,obj2(i).Ys);
         end
     end
     function ToBaff(obj,filepath,loc)
@@ -199,7 +210,9 @@ methods(Static)
         iEtas = h5read(filepath,sprintf('%s/Airfoils/Etas',loc));
         iYs = h5read(filepath,sprintf('%s/Airfoils/Ys',loc));
         for i = 1:Qty
-            obj(i) = baff.Airfoil(Names(i),iCl_max(i),iEtas(:,i),iYs(:,(i*2-1):(i*2)));
+            % airfoils are padded with nan in the file up to the length of the longest one
+            n = find(~isnan(iEtas(:,i)),1,'last');
+            obj(i) = baff.Airfoil(Names(i),iCl_max(i),iEtas(1:n,i),iYs(1:n,(i*2-1):(i*2)));
         end
     end
     function TemplateHdf5(filepath,loc)

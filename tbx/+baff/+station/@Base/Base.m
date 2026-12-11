@@ -61,24 +61,28 @@ classdef (Abstract) Base < handle & matlab.mixin.Copyable
             if ~isscalar(val) || ~isnumeric(val)
                 error('can only add scalar numeric number to Etas')
             end
+            obj = copy(obj); % stations are handles: return a new object rather than changing the operand
             obj.Eta = obj.Eta + val;
         end
         function obj = minus(obj,val)
             if ~isscalar(val) || ~isnumeric(val)
                 error('can only minus scalar numeric number to Etas')
             end
+            obj = copy(obj); % stations are handles: return a new object rather than changing the operand
             obj.Eta = obj.Eta - val;
         end
         function obj = rdivide(obj,val)
             if ~isscalar(val) || ~isnumeric(val)
                 error('can only divide Etas by scalar number')
             end
+            obj = copy(obj); % stations are handles: return a new object rather than changing the operand
             obj.Eta = obj.Eta ./ val;
         end
         function obj = mtimes(obj,val)
             if ~isscalar(val) || ~isnumeric(val)
                 error('can only times Etas by scalar number')
             end
+            obj = copy(obj); % stations are handles: return a new object rather than changing the operand
             obj.Eta = obj.Eta .* val;
         end
     end
@@ -97,6 +101,24 @@ classdef (Abstract) Base < handle & matlab.mixin.Copyable
                 NormEta = obj.Eta(end)
             end
             obj.Eta = (obj.Eta - obj.Eta(1)) / ((NormEta - obj.Eta(1)));
+        end
+        function val = InterpolateAtLimit(obj,vals,x,isLower)
+            %INTERPOLATEATLIMIT linearly interpolate station values at eta = x (for finding the ends of an integration range)
+            %   Unlike interp1 this allows stations at the same eta (a step in the values, e.g. where two bodies were joined).
+            %   At a step the value after it is used for a lower limit (isLower = true), the value before it for an upper limit.
+            etas = obj.Eta;
+            x = min(max(x,etas(1)),etas(end));
+            i = find(etas<=x,1,'last');
+            j = find(etas>=x,1,'first');
+            if etas(i) == etas(j)
+                if isLower
+                    val = vals(i);
+                else
+                    val = vals(j);
+                end
+            else
+                val = vals(i) + (vals(j)-vals(i))*(x-etas(i))/(etas(j)-etas(i));
+            end
         end
         function X = GetPos(obj,eta)
             % check we have an array of sorted stations
@@ -117,7 +139,7 @@ classdef (Abstract) Base < handle & matlab.mixin.Copyable
 
             % adjust to be zero at zero eta;
             if etas(1)~=0
-                pos = pos-repmat(interp1(etas,pos',0)',1,numel(etas));
+                pos = pos-repmat(interp1(etas,pos',0,'linear','extrap')',1,numel(etas));
             end
             if isscalar(eta)
                 idx = find(etas==eta,1);
@@ -130,7 +152,7 @@ classdef (Abstract) Base < handle & matlab.mixin.Copyable
                         X = pos(:,1) + (pos(:,2)-pos(:,1))*delta;
                     elseif eta>etas(end)
                         delta = (eta-etas(end-1))/(etas(end)-etas(end-1));
-                        X = pos(:,end-1) + (pos(:,end)-pos(:,1))*delta;
+                        X = pos(:,end-1) + (pos(:,end)-pos(:,end-1))*delta;
                     else
                         delta = (eta-etas(ii-1))/(etas(ii)-etas(ii-1));
                         X = pos(:,ii-1) + (pos(:,ii)-pos(:,ii-1))*delta;
@@ -138,7 +160,7 @@ classdef (Abstract) Base < handle & matlab.mixin.Copyable
                 end
             else
                 %fast interp
-                bin_idx = discretize(clip(eta,min(etas),max(etas)), etas);
+                bin_idx = discretize(min(max(eta,etas(1)),etas(end)), etas);
                 % Calculate fractional indices directly
                 eta_low = etas(bin_idx);
                 eta_high = etas(bin_idx + 1);
@@ -245,6 +267,65 @@ classdef (Abstract) Base < handle & matlab.mixin.Copyable
             idx_low = bin_idx;
             idx_high = bin_idx + 1;
 
+        end
+    end
+    % HDF5 reading / writing. Concrete stations describe their storage with Hdf5Props and Hdf5Group
+    methods(Static,Abstract)
+        props = Hdf5Props();    % Nx2 cell {propertyName, nRows} of the numeric station properties
+        grp = Hdf5Group();      % name of the HDF5 group (inside the element) the stations are stored in
+    end
+    methods
+        function WriteExtras(obj,filepath,loc)
+            %WriteExtras hook for stations to write non-numeric data (e.g. materials) to the element group
+        end
+        function ReadExtras(obj,filepath,loc)
+            %ReadExtras hook for stations to read non-numeric data (e.g. materials) from the element group
+        end
+        function ToBaff(obj,filepath,loc)
+            %TOBAFF Write the stations to a Baff HDF5 file
+            %
+            %Args:
+            %   filepath (string): Path to file
+            %   loc (string): Location of the element the stations belong to
+            grp = sprintf('%s/%s',loc,obj.Hdf5Group());
+            if obj.N == 0
+                h5writeatt(filepath,[grp,'/'],'Qty', 0);
+                return
+            end
+            baff.h5.writeprops(filepath,grp,obj,obj.Hdf5Props());
+            h5writeatt(filepath,[grp,'/'],'Qty', obj.N);
+            obj.WriteExtras(filepath,loc);
+        end
+    end
+    methods(Static)
+        function obj = ReadStations(blank,filepath,loc)
+            %ReadStations Build stations from a Baff HDF5 file
+            %
+            %Args:
+            %   blank (function_handle): creates N default stations, e.g. @baff.station.Beam.Blank
+            %   filepath (string): Path to file
+            %   loc (string): Location of the element the stations belong to
+            proto = blank(1);
+            grp = sprintf('%s/%s',loc,proto.Hdf5Group());
+            Qty = h5readatt(filepath,[grp,'/'],'Qty');
+            if Qty == 0
+                obj = proto;
+                return
+            end
+            obj = blank(Qty);
+            props = obj.Hdf5Props();
+            data = baff.h5.readprops(filepath,grp,props);
+            for k = 1:size(props,1)
+                vals = data.(props{k,1});
+                if isempty(vals)
+                    continue
+                end
+                if props{k,2} == 9
+                    vals = reshape(vals,3,3,[]);
+                end
+                obj.(props{k,1}) = vals;
+            end
+            obj.ReadExtras(filepath,loc);
         end
     end
     methods (Abstract)

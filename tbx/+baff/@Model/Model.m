@@ -54,12 +54,13 @@ classdef Model < handle
         end
         function AddElement(obj,ele)
             %add an element to the model
-            if isa(ele,'baff.Element')
-                obj.(ele.Type)(end+1) = ele;
+            if ~isa(ele,'baff.Element')
+                error('Only baff.Element objects can be added to a model.');
             end
             if ~isempty(ele.Parent)
                 error('Can only add Orphan Elements directly to the model. Please add the Parent Element to the model.');
             end
+            obj.(ele.Type)(end+1) = ele;
             % add its Children
             for cIdx = 1:length(ele.Children)
                 obj.AddChild(ele.Children(cIdx));
@@ -117,8 +118,8 @@ classdef Model < handle
         function ToBaff(obj,filename)
             %TOBAFF save the model to a Baff HDF5 file
             date = datestr(now);
-            h5write(filename,'/Version',string(baff.util.get_version));
-            h5writeatt(filename,'/','BaffVersion', string(baff.util.get_version));
+            h5write(filename,'/Version',string(baff.get_version));
+            h5writeatt(filename,'/','BaffVersion', string(baff.get_version));
             h5writeatt(filename,'/','MatlabVersion', version);
             h5writeatt(filename,'/','Created', date);
             h5writeatt(filename,'/','Author', getenv('username'));
@@ -160,19 +161,21 @@ classdef Model < handle
         end
         function [X,mass] = GetCoM(obj)
             %GetCoM get the center of mass of the model
-            masses = [0];
-            Xs = [0;0;0];
+            masses = zeros(1,0);
+            Xs = zeros(3,0);
             for i = 1:length(obj.Orphans)
                 [tmpX,tmpM] = obj.Orphans(i).GetCoM();
-                tmpX = obj.Orphans(i).A' * tmpX;
-                tmpX = tmpX + repmat(obj.Orphans(i).Offset,1,length(tmpM)) + obj.Orphans(i).Offset;
+                % orphans are located from the global origin: X_global = Offset + A*X_local
+                tmpX = obj.Orphans(i).A * tmpX + obj.Orphans(i).Offset;
                 Xs = [Xs,tmpX];
                 masses = [masses,tmpM];
             end
-            masses = masses(2:end);
-            Xs = Xs(:,2:end);
             mass = sum(masses);
-            X = sum(Xs.*repmat(masses,3,1),2)./mass;
+            if mass == 0
+                X = zeros(3,1);
+            else
+                X = sum(Xs.*repmat(masses,3,1),2)./mass;
+            end
         end
 
 
@@ -211,8 +214,8 @@ classdef Model < handle
             %   filename: path to the HDF5 file
             obj = baff.Model();
             h5create(filename,'/Version',[1 1],'Datatype','string');
-            h5write(filename,'/Version',string(baff.util.get_version));
-            h5writeatt(filename,'/','BaffVersion', string(baff.util.get_version));
+            h5write(filename,'/Version',string(baff.get_version));
+            h5writeatt(filename,'/','BaffVersion', string(baff.get_version));
             names = fieldnames(obj);
             for i = 1:length(names)
                 if isa(obj.(names{i}),'baff.Element') && ~strcmp(names{i},'Orphans')
